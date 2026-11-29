@@ -218,7 +218,34 @@ def session_login(user, password, solver_type, api_base_url, client_key):
         return None
 
 # ---------------- 签到逻辑 ----------------
-
+def fs_post_attendance(ns_cookie, ns_random):
+    """用FlareSolverr的真实浏览器会话直接POST签到接口，返回响应文本或None。"""
+    try:
+        import requests as plain_requests
+        base = "http://localhost:8191/v1"
+        cookies = []
+        for part in ns_cookie.split(";"):
+            part = part.strip()
+            if "=" in part:
+                k, v = part.split("=", 1)
+                cookies.append({"name": k.strip(), "value": v.strip(), "domain": ".nodeseek.com", "path": "/"})
+        plain_requests.post(base, json={"cmd": "sessions.create", "session": "ns"}, timeout=30)
+        try:
+            r1 = plain_requests.post(base, json={"cmd": "request.get", "url": "https://www.nodeseek.com/board", "session": "ns", "cookies": cookies, "maxTimeout": 60000}, timeout=120)
+            print("FS board status:", r1.json().get("status"))
+            r2 = plain_requests.post(base, json={"cmd": "request.post", "url": f"https://www.nodeseek.com/api/attendance?random={ns_random}", "session": "ns", "postData": "", "maxTimeout": 60000}, timeout=120)
+            sol = r2.json().get("solution", {})
+            body = sol.get("response", "")
+            print("FS post status:", sol.get("status"), "body:", body[:500])
+            return body
+        finally:
+            try:
+                plain_requests.post(base, json={"cmd": "sessions.destroy", "session": "ns"}, timeout=30)
+            except Exception:
+                pass
+    except Exception as e:
+        print(f"FS post error: {e}")
+        return None
 def get_cf_clearance():
     """通过本地 FlareSolverr 获取 Cloudflare 放行 Cookie 与 UA，失败返回 (None, None)。"""
     try:
@@ -253,13 +280,24 @@ def sign(ns_cookie, ns_random):
         if 'cf_clearance=' not in headers.get('Cookie', ''):
             headers['Cookie'] = headers.get('Cookie', '') + f"; cf_clearance={clearance}"
     try:
-        url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
-        session = requests.Session(impersonate="chrome124")
-        session.get("https://www.nodeseek.com/board", headers=headers)
-        response = session.post(url, headers=headers)
-        print("DIAG status:", response.status_code, "body:", response.text[:800])
-        data = response.json()
-        msg = data.get("message", "")
+                url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
+        data = None
+        fs_body = fs_post_attendance(ns_cookie, ns_random)
+        if fs_body:
+            import re
+            m = re.search(r"\{.*\}", fs_body, re.S)
+            if m:
+                try:
+                    data = json.loads(m.group(0))
+                except Exception:
+                    data = None
+        if data is None:
+            session = requests.Session(impersonate="chrome124")
+            session.get("https://www.nodeseek.com/board", headers=headers)
+            response = session.post(url, headers=headers)
+            print("DIAG status:", response.status_code, "body:", response.text[:800])
+            data = response.json()
+msg = data.get("message", "")
         if "鸡腿" in msg or data.get("success"):
                 return "success", msg
         elif "已完成签到" in msg:
