@@ -245,7 +245,7 @@ def pw_sign(ns_cookie, ns_random):
                     if "Just a moment" not in page.title():
                         break
                 print("PW title:", page.title())
-                result = page.evaluate("(async (url) => { const r = await fetch(url, {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}); return await r.text(); })", f"https://www.nodeseek.com/api/attendance?random={ns_random}"
+                result = page.evaluate("(async (url) => { const r = await fetch(url, {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}); return await r.text(); })", f"https://www.nodeseek.com/api/attendance?random={ns_random}")
                 print("PW post body:", result[:500])
                 browser.close()
                 return result
