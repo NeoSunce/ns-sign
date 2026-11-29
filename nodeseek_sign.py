@@ -219,8 +219,9 @@ def session_login(user, password, solver_type, api_base_url, client_key):
 
 # ---------------- 签到逻辑 ----------------
 def pw_sign(ns_cookie, ns_random):
-    """用 Playwright 真浏览器过 CF 后在页面内 fetch POST 签到，返回响应文本或 None。"""
+    """用 Playwright 真浏览器（有头模式）过 CF 后在页面内 fetch POST 签到，返回响应文本或 None。"""
     try:
+        import os, subprocess, time
         from playwright.sync_api import sync_playwright
         cookies = []
         for part in ns_cookie.split(";"):
@@ -228,18 +229,28 @@ def pw_sign(ns_cookie, ns_random):
             if "=" in part:
                 k, v = part.split("=", 1)
                 cookies.append({"name": k.strip(), "value": v.strip(), "domain": ".nodeseek.com", "path": "/"})
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
-            ctx = browser.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-            ctx.add_cookies(cookies)
-            page = ctx.new_page()
-            page.goto("https://www.nodeseek.com/board", wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(8000)
-            print("PW title:", page.title())
-            result = page.evaluate("(async (url) => { const r = await fetch(url, {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}); return await r.text(); })", f"https://www.nodeseek.com/api/attendance?random={ns_random}")
-            print("PW post body:", result[:500])
-            browser.close()
-            return result
+        xvfb = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x720x24"])
+        os.environ["DISPLAY"] = ":99"
+        time.sleep(2)
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=False, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"], ignore_default_args=["--enable-automation"])
+                ctx = browser.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+                ctx.add_cookies(cookies)
+                page = ctx.new_page()
+                page.goto("https://www.nodeseek.com/board", wait_until="domcontentloaded", timeout=60000)
+                for i in range(15):
+                    page.wait_for_timeout(2000)
+                    if "Just a moment" not in page.title():
+                        break
+                print("PW title:", page.title())
+                result = page.evaluate("(async (url) => { const r = await fetch(url, {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}); return await r.text(); })", f"https://www.nodeseek.com/api/attendance?random={ns_random}"
+                print("PW post body:", result[:500])
+                browser.close()
+                return result
+        finally:
+            xvfb.terminate()
     except Exception as e:
         print(f"PW error: {e}")
         return None
