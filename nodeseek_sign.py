@@ -218,6 +218,47 @@ def session_login(user, password, solver_type, api_base_url, client_key):
         return None
 
 # ---------------- 签到逻辑 ----------------
+def uc_sign(ns_cookie, ns_random):
+    """用 undetected-chromedriver 过 CF 后在页面内 fetch POST 签到，返回响应文本或 None。"""
+    try:
+        import os, subprocess, time
+        import undetected_chromedriver as uc
+        xvfb = subprocess.Popen(["Xvfb", ":98", "-screen", "0", "1280x720x24"])
+        os.environ["DISPLAY"] = ":98"
+        time.sleep(2)
+        driver = None
+        try:
+            options = uc.ChromeOptions()
+            options.add_argument("--no-sandbox")
+            options.add_argument("--disable-dev-shm-usage")
+            driver = uc.Chrome(options=options, headless=False, use_subprocess=True)
+            driver.get("https://www.nodeseek.com/board")
+            time.sleep(5)
+            for part in ns_cookie.split(";"):
+                part = part.strip()
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    try:
+                        driver.add_cookie({"name": k.strip(), "value": v.strip(), "domain": ".nodeseek.com", "path": "/"})
+                    except Exception:
+                        pass
+            driver.get("https://www.nodeseek.com/board")
+            for i in range(15):
+                time.sleep(2)
+                if "Just a moment" not in driver.title:
+                    break
+            print("UC title:", driver.title)
+            script = "var cb = arguments[arguments.length - 1]; fetch(arguments[0], {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}).then(function(r) { return r.text(); }).then(cb).catch(function(e) { cb('ERR + e); });"
+            body = driver.execute_async_script(script, f"https://www.nodeseek.com/api/attendance?random={ns_random}")
+            print("UC post body:", str(body)[:500])
+            return body
+        finally:
+            if driver is not None:
+                driver.quit()
+            xvfb.terminate()
+    except Exception as e:
+        print(f"UC error: {e}")
+        return None
 def pw_sign(ns_cookie, ns_random):
     """用 Playwright 真浏览器（有头模式）过 CF 后在页面内 fetch POST 签到，返回响应文本或 None。"""
     try:
@@ -318,7 +359,9 @@ def sign(ns_cookie, ns_random):
     try:
         url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
         data = None
-        fs_body = pw_sign(ns_cookie, ns_random)
+        fs_body = uc_sign(ns_cookie, ns_random)
+        if not fs_body or "Just a moment" in str(fs_body):
+            fs_body = pw_sign(ns_cookie, ns_random)
         if not fs_body:
             fs_body = fs_post_attendance(ns_cookie, ns_random)
         if fs_body:
