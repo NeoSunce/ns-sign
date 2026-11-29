@@ -221,17 +221,17 @@ def session_login(user, password, solver_type, api_base_url, client_key):
 
 def get_cf_clearance():
     """通过本地 FlareSolverr 获取 Cloudflare 放行 Cookie 与 UA，失败返回 (None, None)。"""
-        try:
-            import requests as plain_requests
-            resp = plain_requests.post("http://localhost:8191/v1", json={"cmd": "request.get", "url": "https://www.nodeseek.com/board", "maxTimeout": 60000}, timeout=90)
-            sol = resp.json().get("solution", {})
-            clearance = None
-            for c in sol.get("cookies", []):
-                if c.get("name") == "cf_clearance":
-                    clearance = c.get("value")
-            ua = sol.get("userAgent")
-            print(f"FlareSolverr clearance: {'yes' if clearance else 'none'}, UA: {ua}")
-            return clearance, ua
+    try:
+        import requests as plain_requests
+        resp = plain_requests.post("http://localhost:8191/v1", json={"cmd": "request.get", "url": "https://www.nodeseek.com/board", "maxTimeout": 60000}, timeout=90)
+        sol = resp.json().get("solution", {})
+        clearance = None
+        for c in sol.get("cookies", []):
+            if c.get("name") == "cf_clearance":
+                clearance = c.get("value")
+        ua = sol.get("userAgent")
+        print(f"FlareSolverr clearance: {'yes' if clearance else 'none'}, UA: {ua}")
+        return clearance, ua
     except Exception as e:
         print(f"FlareSolverr error: {e}")
         return None, None
@@ -240,11 +240,11 @@ def sign(ns_cookie, ns_random):
     if not ns_cookie:
         return "invalid", "无有效Cookie"
     headers = {
-            'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 Edg/125.0.0.0",
+        'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 Edg/125.0.0.0",
         'origin': "https://www.nodeseek.com",
-            'referer': "https://www.nodeseek.com/board",
-            'Content-Type': 'application/json',
-            'Cookie': ns_cookie        
+        'referer': "https://www.nodeseek.com/board",
+        'Content-Type': 'application/json',
+        'Cookie': ns_cookie        
         }
         clearance, cf_ua = get_cf_clearance()
         if clearance:
