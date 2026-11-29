@@ -287,13 +287,19 @@ def pw_sign(ns_cookie, ns_random):
                         break
                 print("PW frames:", [f.url for f in page.frames])
                 if "Just a moment" in page.title():
-                    try:
-                        box = page.locator("iframe[src*='challenges.cloudflare.com']").first.bounding_box()
-                        if box:
-                            page.mouse.click(box["x"] + 28, box["y"] + 28)
-                            print("PW clicked turnstile checkbox")
-                    except Exception as ce:
-                        print("PW click error:", ce)
+                    for tabs in range(1, 4):
+                        try:
+                            for t in range(tabs):
+                                page.keyboard.press("Tab")
+                                page.wait_for_timeout(300)
+                            page.wait_for_timeout(1000)
+                            page.keyboard.press("Space")
+                            print(f"PW pressed tab x{tabs} + space")
+                        except Exception as ce:
+                            print("PW key error:", ce)
+                        page.wait_for_timeout(5000)
+                        if "Just a moment" not in page.title():
+                            break
                 for i in range(15):
                     page.wait_for_timeout(2000)
                     if "Just a moment" not in page.title():
