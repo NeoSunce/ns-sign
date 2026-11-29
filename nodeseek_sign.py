@@ -233,7 +233,7 @@ def fs_post_attendance(ns_cookie, ns_random):
         try:
             r1 = plain_requests.post(base, json={"cmd": "request.get", "url": "https://www.nodeseek.com/board", "session": "ns", "cookies": cookies, "maxTimeout": 60000}, timeout=120)
             print("FS board status:", r1.json().get("status"))
-            r2 = plain_requests.post(base, json={"cmd": "request.post", "url": f"https://www.nodeseek.com/api/attendance?random={ns_random}", "session": "ns", "postData": "", "maxTimeout": 60000}, timeout=120)
+            r2 = plain_requests.post(base, json={"cmd": "request.post", "url": f"https://www.nodeseek.com/api/attendance?random={ns_random}", "session": "ns", "postData": "{}", "maxTimeout": 60000}, timeout=120)
             sol = r2.json().get("solution", {})
             body = sol.get("response", "")
             print("FS post status:", sol.get("status"), "body:", body[:500])
