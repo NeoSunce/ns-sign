@@ -30,7 +30,7 @@ jobs:
 
       - name: 安装依赖包
         run: |
-          pip install curl_cffi requests playwright
+          pip install curl_cffi requests playwright undetected-chromedriver selenium
           playwright install --with-deps chromium
       - name: 启动 FlareSolverr
         run: |
