@@ -280,7 +280,7 @@ def sign(ns_cookie, ns_random):
         if 'cf_clearance=' not in headers.get('Cookie', ''):
             headers['Cookie'] = headers.get('Cookie', '') + f"; cf_clearance={clearance}"
     try:
-                url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
+        url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
         data = None
         fs_body = fs_post_attendance(ns_cookie, ns_random)
         if fs_body:
