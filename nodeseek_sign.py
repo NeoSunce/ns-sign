@@ -232,44 +232,43 @@ def get_cf_clearance():
             ua = sol.get("userAgent")
             print(f"FlareSolverr clearance: {'yes' if clearance else 'none'}, UA: {ua}")
             return clearance, ua
-except Exception as e:
-print(f"FlareSolverr error: {e}")
-return None, None
+    except Exception as e:
+        print(f"FlareSolverr error: {e}")
+        return None, None
 
-            def sign(ns_cookie, ns_random):
+def sign(ns_cookie, ns_random):
     if not ns_cookie:
         return "invalid", "无有效Cookie"
-        
     headers = {
-        'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 Edg/125.0.0.0",
+            'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 Edg/125.0.0.0",
         'origin': "https://www.nodeseek.com",
-        'referer': "https://www.nodeseek.com/board",
-        'Content-Type': 'application/json',
-        'Cookie': ns_cookie        
-    }
-    clearance, cf_ua = get_cf_clearance()
-    if clearance:
-        if cf_ua:
-            headers['User-Agent'] = cf_ua
-        if 'cf_clearance=' not in headers.get('Cookie', ''):
-            headers['Cookie'] = headers.get('Cookie', '') + f"; cf_clearance={clearance}"
-    try:
-        url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
-        session = requests.Session(impersonate="chrome124")
-        session.get("https://www.nodeseek.com/board", headers=headers)
-        response = session.post(url, headers=headers)
-        print("DIAG status:", response.status_code, "body:", response.text[:800])
-        data = response.json()
-        msg = data.get("message", "")
-        if "鸡腿" in msg or data.get("success"):
-            return "success", msg
-        elif "已完成签到" in msg:
-            return "already", msg
-        elif data.get("status") == 404:
-            return "invalid", msg
-        return "fail", msg
-    except Exception as e:
-        return "error", str(e)
+            'referer': "https://www.nodeseek.com/board",
+            'Content-Type': 'application/json',
+            'Cookie': ns_cookie        
+        }
+        clearance, cf_ua = get_cf_clearance()
+        if clearance:
+            if cf_ua:
+                headers['User-Agent'] = cf_ua
+            if 'cf_clearance=' not in headers.get('Cookie', ''):
+                headers['Cookie'] = headers.get('Cookie', '') + f"; cf_clearance={clearance}"
+            try:
+            url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
+            session = requests.Session(impersonate="chrome124")
+            session.get("https://www.nodeseek.com/board", headers=headers)
+            response = session.post(url, headers=headers)
+            print("DIAG status:", response.status_code, "body:", response.text[:800])
+            data = response.json()
+            msg = data.get("message", "")
+            if "鸡腿" in msg or data.get("success"):
+                return "success", msg
+            elif "已完成签到" in msg:
+                return "already", msg
+            elif data.get("status") == 404:
+                return "invalid", msg
+            return "fail", msg
+        except Exception as e:
+            return "error", str(e)
 
 # ---------------- 查询签到收益统计函数 ----------------
 def get_signin_stats(ns_cookie, days=30):
