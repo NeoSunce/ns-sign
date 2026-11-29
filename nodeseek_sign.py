@@ -218,6 +218,31 @@ def session_login(user, password, solver_type, api_base_url, client_key):
         return None
 
 # ---------------- 签到逻辑 ----------------
+def pw_sign(ns_cookie, ns_random):
+    """用 Playwright 真浏览器过 CF 后在页面内 fetch POST 签到，返回响应文本或 None。"""
+    try:
+        from playwright.sync_api import sync_playwright
+        cookies = []
+        for part in ns_cookie.split(";"):
+            part = part.strip()
+            if "=" in part:
+                k, v = part.split("=", 1)
+                cookies.append({"name": k.strip(), "value": v.strip(), "domain": ".nodeseek.com", "path": "/"})
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+            ctx = browser.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            ctx.add_cookies(cookies)
+            page = ctx.new_page()
+            page.goto("https://www.nodeseek.com/board", wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_timeout(8000)
+            print("PW title:", page.title())
+            result = page.evaluate("(async (url) => { const r = await fetch(url, {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}); return await r.text(); })", f"https://www.nodeseek.com/api/attendance?random={ns_random}"
+            print("PW post body:", result[:500])
+            browser.close()
+            return result
+    except Exception as e:
+        print(f"PW error: {e}")
+        return None
 def fs_post_attendance(ns_cookie, ns_random):
     """用FlareSolverr的真实浏览器会话直接POST签到接口，返回响应文本或None。"""
     try:
@@ -282,7 +307,9 @@ def sign(ns_cookie, ns_random):
     try:
         url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
         data = None
-        fs_body = fs_post_attendance(ns_cookie, ns_random)
+        fs_body = pw_sign(ns_cookie, ns_random)
+        if not fs_body:
+            fs_body = fs_post_attendance(ns_cookie, ns_random)
         if fs_body:
             import re
             m = re.search(r"\{.*\}", fs_body, re.S)
