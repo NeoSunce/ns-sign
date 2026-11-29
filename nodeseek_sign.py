@@ -281,6 +281,19 @@ def pw_sign(ns_cookie, ns_random):
                 ctx.add_cookies(cookies)
                 page = ctx.new_page()
                 page.goto("https://www.nodeseek.com/board", wait_until="domcontentloaded", timeout=60000)
+                for i in range(4):
+                    page.wait_for_timeout(2000)
+                    if "Just a moment" not in page.title():
+                        break
+                print("PW frames:", [f.url for f in page.frames])
+                if "Just a moment" in page.title():
+                    try:
+                        box = page.locator("iframe[src*='challenges.cloudflare.com']").first.bounding_box()
+                        if box:
+                            page.mouse.click(box["x"] + 28, box["y"] + 28)
+                            print("PW clicked turnstile checkbox")
+                    except Exception as ce:
+                        print("PW click error:", ce)
                 for i in range(15):
                     page.wait_for_timeout(2000)
                     if "Just a moment" not in page.title():
@@ -359,9 +372,9 @@ def sign(ns_cookie, ns_random):
     try:
         url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
         data = None
-        fs_body = uc_sign(ns_cookie, ns_random)
+        fs_body = pw_sign(ns_cookie, ns_random)
         if not fs_body or "Just a moment" in str(fs_body):
-            fs_body = pw_sign(ns_cookie, ns_random)
+            fs_body = uc_sign(ns_cookie, ns_random)
         if not fs_body:
             fs_body = fs_post_attendance(ns_cookie, ns_random)
         if fs_body:
