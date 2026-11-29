@@ -259,6 +259,72 @@ def uc_sign(ns_cookie, ns_random):
     except Exception as e:
         print(f"UC error: {e}")
         return None
+def se_sign(ns_cookie, ns_random):
+    """用 Selenium(仿 FlareSolverr 配置)过 CF 后 fetch POST 签到，返回响应文本或 None。"""
+    try:
+        import os, subprocess, time
+        from selenium import webdriver
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.common.keys import Keys
+        from selenium.webdriver.common.action_chains import ActionChains
+        xvfb = subprocess.Popen(["Xvfb", ":97", "-screen", "0", "1280x720x24"])
+        os.environ["DISPLAY"] = ":97"
+        time.sleep(2)
+        driver = None
+        try:
+            options = webdriver.ChromeOptions()
+            options.add_argument("--no-sandbox")
+            options.add_argument("--disable-dev-shm-usage")
+            options.add_argument("--disable-blink-features=AutomationControlled")
+            options.add_experimental_option("excludeSwitches", ["enable-automation"])
+            options.add_experimental_option("useAutomationExtension", False)
+            driver = webdriver.Chrome(options=options)
+            driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"})
+            driver.get("https://www.nodeseek.com/board")
+            time.sleep(5)
+            for part in ns_cookie.split(";"):
+                part = part.strip()
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    try:
+                        driver.add_cookie({"name": k.strip(), "value": v.strip(), "domain": ".nodeseek.com", "path": "/"})
+                    except Exception:
+                        pass
+            driver.get("https://www.nodeseek.com/board")
+            for i in range(10):
+                time.sleep(2)
+                if "Just a moment" not in driver.title:
+                    break
+            if "Just a moment" in driver.title:
+                for tabs in range(1, 4):
+                    actions = ActionChains(driver)
+                    actions.pause(2)
+                    for t in range(tabs):
+                        actions.send_keys(Keys.TAB).pause(0.3)
+                    actions.pause(1)
+                    actions.send_keys(Keys.SPACE).perform()
+                    print(f"SE pressed tab x{tabs} + space")
+                    time.sleep(5)
+                    if "Just a moment" not in driver.title:
+                        break
+            print("SE title:", driver.title)
+            js = " ".join([
+                "var cb = arguments[arguments.length - 1];",
+                "fetch(arguments[0], {method: 'POST', credentials: 'include',"
+                "headers: {'Content-Type': 'application/json'}})",
+                ".then(function(r) { return r.text(); })",
+                ".then(cb).catch(function(e) { cb('ERR ' + e); });",
+            ])
+            body = driver.execute_async_script(js, f"https://www.nodeseek.com/api/attendance?random={ns_random}")
+            print("SE post body:", str(body)[:500])
+            return body
+        finally:
+            if driver is not None:
+                driver.quit()
+            xvfb.terminate()
+    except Exception as e:
+        print(f"SE error: {e}")
+        return None
 def pw_sign(ns_cookie, ns_random):
     """用 Playwright 真浏览器（有头模式）过 CF 后在页面内 fetch POST 签到，返回响应文本或 None。"""
     try:
@@ -378,9 +444,7 @@ def sign(ns_cookie, ns_random):
     try:
         url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
         data = None
-        fs_body = pw_sign(ns_cookie, ns_random)
-        if not fs_body or "Just a moment" in str(fs_body):
-            fs_body = uc_sign(ns_cookie, ns_random)
+        fs_body = se_sign(ns_cookie, ns_random)
         if not fs_body:
             fs_body = fs_post_attendance(ns_cookie, ns_random)
         if fs_body:
