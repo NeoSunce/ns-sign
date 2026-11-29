@@ -297,7 +297,7 @@ def sign(ns_cookie, ns_random):
             response = session.post(url, headers=headers)
             print("DIAG status:", response.status_code, "body:", response.text[:800])
             data = response.json()
-msg = data.get("message", "")
+        msg = data.get("message", "")
         if "鸡腿" in msg or data.get("success"):
                 return "success", msg
         elif "已完成签到" in msg:
