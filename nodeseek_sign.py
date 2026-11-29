@@ -231,7 +231,9 @@ def sign(ns_cookie, ns_random):
     }
     try:
         url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
-        response = requests.post(url, headers=headers, impersonate="chrome110")
+        session = requests.Session(impersonate="chrome124")
+        session.get("https://www.nodeseek.com/board", headers=headers)
+        response = session.post(url, headers=headers)
         print("DIAG status:", response.status_code, "body:", response.text[:800])
         data = response.json()
         msg = data.get("message", "")
