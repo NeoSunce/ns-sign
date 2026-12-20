@@ -248,7 +248,7 @@ def uc_sign(ns_cookie, ns_random):
                 if "Just a moment" not in driver.title:
                     break
             print("UC title:", driver.title)
-            script = "var cb = arguments[arguments.length - 1]; fetch(arguments[0], {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}).then(function(r) { return r.text(); }).then(cb).catch(function(e) { cb('ERR + e); });"
+            script = "var cb = arguments[arguments.length - 1]; fetch(arguments[0], {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}).then(function(r) { return r.text(); }).then(cb).catch(function(e) { cb('ERR ' + e); });"
             body = driver.execute_async_script(script, f"https://www.nodeseek.com/api/attendance?random={ns_random}")
             print("UC post body:", str(body)[:500])
             return body
