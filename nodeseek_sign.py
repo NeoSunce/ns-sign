@@ -444,17 +444,27 @@ def sign(ns_cookie, ns_random):
     try:
         url = f"https://www.nodeseek.com/api/attendance?random={ns_random}"
         data = None
-        fs_body = se_sign(ns_cookie, ns_random)
-        if not fs_body:
-            fs_body = fs_post_attendance(ns_cookie, ns_random)
-        if fs_body:
-            import re
-            m = re.search(r"\{.*\}", fs_body, re.S)
+        # 依次尝试多种过 CF 方式；只有拿到可解析的 JSON 才算数，
+        # 拿到 403 HTML 时继续换下一种（旧逻辑 SE 返回 HTML 就不再试 FS，是 bug）
+        import re as _re
+        for method in (se_sign, fs_post_attendance, uc_sign, pw_sign):
+            try:
+                body = method(ns_cookie, ns_random)
+            except Exception as me:
+                print(f"{method.__name__} raised: {me}")
+                body = None
+            if not body:
+                continue
+            m = _re.search(r"\{.*\}", str(body), _re.S)
             if m:
                 try:
-                    data = json.loads(m.group(0))
+                    parsed = json.loads(m.group(0))
                 except Exception:
-                    data = None
+                    parsed = None
+                if isinstance(parsed, dict) and ("message" in parsed or "success" in parsed):
+                    data = parsed
+                    break
+            print(f"{method.__name__} 未拿到有效 JSON，换下一种方式")
         if data is None:
             session = requests.Session(impersonate="chrome124")
             session.get("https://www.nodeseek.com/board", headers=headers)
