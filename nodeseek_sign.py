@@ -247,6 +247,26 @@ def uc_sign(ns_cookie, ns_random):
                 time.sleep(2)
                 if "Just a moment" not in driver.title:
                     break
+            # CF 挑战升级为 Turnstile 交互框时，主动点复选框位置（iframe 左侧约 28,28）
+            for attempt in range(6):
+                if "Just a moment" not in driver.title:
+                    break
+                try:
+                    frames = driver.find_elements("tag name", "iframe")
+                    clicked = False
+                    for fr in frames:
+                        src_attr = fr.get_attribute("src") or ""
+                        if "challenges.cloudflare.com" in src_attr or "turnstile" in src_attr:
+                            from selenium.webdriver.common.action_chains import ActionChains
+                            ActionChains(driver).move_to_element_with_offset(fr, 28, 28).pause(0.5).click().perform()
+                            print(f"UC clicked turnstile checkbox attempt {attempt + 1}")
+                            clicked = True
+                            break
+                    if not clicked:
+                        print("UC no turnstile iframe found")
+                except Exception as ce:
+                    print("UC click error:", ce)
+                time.sleep(6)
             print("UC title:", driver.title)
             script = "var cb = arguments[arguments.length - 1]; fetch(arguments[0], {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'}}).then(function(r) { return r.text(); }).then(cb).catch(function(e) { cb('ERR ' + e); });"
             body = driver.execute_async_script(script, f"https://www.nodeseek.com/api/attendance?random={ns_random}")
